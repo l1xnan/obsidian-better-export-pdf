@@ -2,6 +2,7 @@ import { App, MarkdownView, Menu, Plugin, type PluginManifest, TFile, TFolder } 
 import i18n, { type Lang } from "./i18n";
 import { ExportConfigModal, type ExportConfigType } from "./modal";
 import ConfigSettingTab from "./setting";
+import { registerExportCli } from "./cli";
 import { traverseFolder } from "./utils";
 const fs = require("fs").promises;
 import path from "path";
@@ -25,6 +26,7 @@ export interface BetterExportPdfPluginSettings {
   displayMetadata: boolean;
 
   isTimestamp: boolean;
+  saveNextToNote: boolean;
   debug: boolean;
   enabledCss: boolean;
   concurrency: string;
@@ -46,6 +48,7 @@ const DEFAULT_SETTINGS: BetterExportPdfPluginSettings = {
   displayMetadata: false,
   debug: false,
   isTimestamp: false,
+  saveNextToNote: false,
   enabledCss: false,
   concurrency: "5",
   version: "2",
@@ -66,6 +69,7 @@ export default class BetterExportPdfPlugin extends Plugin {
     this.registerCommand();
     this.registerSetting();
     this.registerEvents();
+    registerExportCli(this);
   }
 
   registerCommand() {

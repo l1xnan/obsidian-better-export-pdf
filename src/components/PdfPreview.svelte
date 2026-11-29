@@ -7,7 +7,7 @@
   import * as electron from "electron";
   import { px2mm, safeParseInt } from "../utils";
   import { fixDoc } from "../render";
-  import { exportToPDF, getOutputFile, getOutputPath } from "../pdf";
+  import { exportToPDF, getOutputFile, getOutputPath, getSiblingOutputFile } from "../pdf";
   import { icon } from "../actions";
   import { initRenderStates, completeRenderState, type RenderState } from "../utils/renderStates";
   import { PageSizeCalculator } from "../utils/pageSize";
@@ -127,16 +127,27 @@
     const title = (modal.file as TFile)?.basename ?? modal.file?.name;
 
     if (modal.multiplePdf) {
-      const outputPath = await getOutputPath(title);
-      if (outputPath) {
+      let outputFiles: string[] | undefined;
+      if (settings.saveNextToNote) {
+        outputFiles = docs.map((item) => getSiblingOutputFile(modal.app, item.file, settings.isTimestamp));
+      } else {
+        const outputPath = await getOutputPath(title);
+        if (outputPath) {
+          outputFiles = docs.map((item) => `${outputPath}/${item.file.basename}.pdf`);
+        }
+      }
+      if (outputFiles) {
+        const files = outputFiles;
         await Promise.all(
           webviews.map(async (wb, i) => {
-            await exportToPDF(`${outputPath}/${docs[i].file.basename}.pdf`, { ...settings, ...config }, wb, docs[i]);
+            await exportToPDF(files[i], { ...settings, ...config }, wb, docs[i]);
           }),
         );
       }
     } else {
-      const outputFile = await getOutputFile(title, settings.isTimestamp);
+      const outputFile = settings.saveNextToNote
+        ? getSiblingOutputFile(modal.app, modal.file, settings.isTimestamp)
+        : await getOutputFile(title, settings.isTimestamp);
       if (outputFile) {
         await exportToPDF(outputFile, { ...settings, ...config }, webviews[0], docs[0]);
       }
@@ -149,6 +160,17 @@
 
   function initWebviewEvents(preview: electron.WebviewTag, docObj: any) {
     webviews.push(preview);
+
+    // Ensure the doc promise is settled exactly once so a failed load
+    // cannot leave renderPreview's Promise.all waiting forever.
+    let settled = false;
+    const unblock = () => {
+      if (settled) return;
+      settled = true;
+      preview.removeEventListener("dom-ready", handler);
+      preview.removeEventListener("did-fail-load", failHandler);
+      docObj.resolve?.();
+    };
 
     const handler = async () => {
       completed = true;
@@ -169,16 +191,23 @@
       getPatchStyle().forEach(async (css) => {
         await preview.insertCSS(css);
       });
-      if (docObj.resolve) {
-        docObj.resolve();
-      }
+      unblock();
+    };
+
+    const failHandler = (event: any) => {
+      // -3 is ERR_ABORTED, which fires on benign in-page navigations; ignore it.
+      if (event?.errorCode === -3) return;
+      console.warn(`Webview failed to load: ${event?.errorDescription ?? "unknown error"}`);
+      unblock();
     };
 
     preview.addEventListener("dom-ready", handler);
+    preview.addEventListener("did-fail-load", failHandler);
 
     return {
       destroy() {
         preview.removeEventListener("dom-ready", handler);
+        preview.removeEventListener("did-fail-load", failHandler);
       },
     };
   }
@@ -225,7 +254,7 @@
           src="app://obsidian.md/help.html"
           nodeintegration={true}
           class="print-preview-container"
-          style="--modal-scale: {scale};"
+          style="--modal-scale: {scale};display:flex;height:100%;"
           use:initWebviewEvents={item}
         ></webview>
       </div>

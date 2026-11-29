@@ -2,17 +2,17 @@
   import { onDestroy, onMount } from "svelte";
   import type BetterExportPdfPlugin from "../main";
   import type { ExportConfigType, ExportConfigModal, DocType, FileListType, DocV2Type } from "../modal";
-  import { TFile } from "obsidian";
-  import { fixDocV2, printToPdf, renderMarkdownV2 } from "../render";
+  import { Notice, TFile } from "obsidian";
+  import { fixDocV2, pdfDocumentTitle, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
   import * as electron from "electron";
-  import { getHeadingTree, safeParseInt } from "../utils";
+  import { getHeadingTree, safeParseInt, sleep } from "../utils";
   import pLimit from "p-limit";
   import { icon, mountCanvas, mountNode } from "../actions";
   const fs = require("fs").promises;
   import { loadPdfJs } from "obsidian";
   import * as os from "os";
   import * as path from "path";
-  import { editPDF, getOutputFile, getOutputPath, makePrintOptions } from "../pdf";
+  import { editPDF, getOutputFile, getOutputPath, getSiblingOutputFile, makePrintOptions, writePdfFile } from "../pdf";
   import Switch from "./Switch.svelte";
   import { Mutex } from "../utils/mutex";
   import { initRenderStates, completeRenderState, type RenderState } from "../utils/renderStates";
@@ -23,10 +23,12 @@
     modal,
     plugin,
     config = $bindable(),
+    engine = "2",
   }: {
     modal: ExportConfigModal;
     plugin: BetterExportPdfPlugin;
     config: ExportConfigType;
+    engine?: "2" | "3";
   } = $props();
 
   const settings = $derived(plugin.settings);
@@ -38,6 +40,7 @@
   let scale = $state(0.75);
   let previewEl = $state<HTMLDivElement>();
   let docs = $state<DocType[]>([]);
+  let renderedFiles = $state<TFile[]>([]);
   let previewSizes = $state<{ width: number; height: number }[]>([]);
   let canvasDocs = $state<HTMLCanvasElement[]>([]);
   let pdfCaches = $state<Record<string, string[]>>({});
@@ -84,6 +87,7 @@
   export async function renderPreview(render = true) {
     if (render) {
       const { data } = await modal.getAllFilesV2();
+      renderedFiles = data.map((item) => item.file);
       renderStates = initRenderStates(data);
       docs = await renderFiles(data, (i) => {
         renderStates = completeRenderState(renderStates, i);
@@ -140,7 +144,43 @@
 
   const mutex = new Mutex();
 
-  export async function exportToPDF({
+  function noticeExportError(error: any) {
+    console.error(error);
+    const code = error?.code as string | undefined;
+    if (code === "EBUSY" || code === "EPERM" || code === "EACCES") {
+      new Notice("无法覆盖 PDF：文件可能正在被其他程序打开，请关闭后重试。");
+    } else {
+      new Notice(`导出 PDF 失败：${error?.message ?? error}`);
+    }
+  }
+
+  async function finishPdf(
+    outputFile: string,
+    headings: ReturnType<typeof getHeadingTree>,
+    frontMatter: DocType["frontMatter"],
+    onlyPreview?: boolean,
+  ) {
+    if (onlyPreview) {
+      return;
+    }
+    let data = await fs.readFile(outputFile);
+    data = await editPDF(data, {
+      headings,
+      frontMatter,
+      displayMetadata: settings?.displayMetadata,
+      maxLevel: safeParseInt(settings?.maxLevel, 6),
+    });
+    const writeError = await writePdfFile(outputFile, data);
+    if (writeError) {
+      return;
+    }
+    if (config.open) {
+      // @ts-ignore
+      electron.remote.shell.openPath(outputFile);
+    }
+  }
+
+  async function exportPreviewNode({
     el,
     outputFile,
     title,
@@ -152,34 +192,46 @@
     onlyPreview?: boolean;
   }) {
     console.debug("printOptions:", printOptions);
-    const pdfOptions = {
-      ...printOptions,
-      filepath: outputFile,
-    };
-
-    await mutex.run(async () => {
-      // 防止标题污染, 同一时间只有一个PDF被渲染
-      document.title = title;
-      await printToPdf(el, pdfOptions);
-    });
-    if (onlyPreview) {
+    try {
+      await mutex.run(async () => {
+        document.title = title;
+        await printToPdf(el, { ...printOptions, filepath: outputFile });
+      });
+    } catch (error: any) {
+      noticeExportError(error);
       return;
     }
+    await finishPdf(outputFile, getHeadingTree(el as unknown as Document), docs[0].frontMatter, onlyPreview);
+  }
 
-    let data = await fs.readFile(outputFile);
-
-    data = await editPDF(data, {
-      headings: getHeadingTree(el as unknown as Document),
-      frontMatter: docs[0].frontMatter,
-      displayMetadata: settings?.displayMetadata,
-      maxLevel: safeParseInt(settings?.maxLevel, 6),
-    });
-
-    await fs.writeFile(outputFile, data);
-    if (config.open) {
-      // @ts-ignore
-      electron.remote.shell.openPath(outputFile);
+  async function exportHiddenWindow({
+    files,
+    outputFile,
+    onlyPreview = false,
+  }: {
+    files: TFile[];
+    outputFile: string;
+    onlyPreview?: boolean;
+  }) {
+    console.debug("printOptions:", printOptions);
+    let printed: { headings: ReturnType<typeof getHeadingTree>; frontMatter: DocType["frontMatter"] } | undefined;
+    try {
+      await mutex.run(async () => {
+        printed = await printFilesInHiddenWindow({
+          app: modal.app,
+          files,
+          config,
+          options: { ...printOptions, filepath: outputFile },
+        });
+      });
+    } catch (error: any) {
+      noticeExportError(error);
+      return;
     }
+    if (!printed) {
+      return;
+    }
+    await finishPdf(outputFile, printed.headings, printed.frontMatter, onlyPreview);
   }
 
   export async function printDocs({
@@ -193,20 +245,39 @@
     cb?: any;
     onlyPreview?: boolean;
   }) {
+    if (engine === "3") {
+      if (modal.multiplePdf) {
+        for (const [i, outfile] of outfiles.entries()) {
+          const file = docs[i]?.file;
+          if (!file) {
+            continue;
+          }
+          await exportHiddenWindow({ files: [file], outputFile: outfile, onlyPreview });
+          if (cb) {
+            await cb(outfile);
+          }
+        }
+        return;
+      }
+      const files = renderedFiles.length ? renderedFiles : docs.map((item) => item.file);
+      await exportHiddenWindow({ files, outputFile: outfiles[0], onlyPreview });
+      if (cb && outfiles[0]) {
+        await cb(outfiles[0]);
+      }
+      return;
+    }
+
     const currentTitle = document.title;
-
     docs.forEach(({ doc }) => {
-      (doc as HTMLElement).style.display = "none";
+      (doc as HTMLElement).classList.add("bep-batch-hidden");
     });
-
     for (const [i, outfile] of outfiles.entries()) {
-      const { doc, file, frontMatter } = docs[i] as { doc: HTMLDivElement; file: TFile; frontMatter: Record<string, unknown> };
-      const title = (frontMatter?.title as string | undefined) ?? file.basename;
-      doc.style.display = "block";
+      const { doc, file, frontMatter } = docs[i] as DocType & { doc: HTMLDivElement };
+      const title = pdfDocumentTitle(frontMatter, file.basename);
+      doc.classList.remove("bep-batch-hidden");
       await sleep(200);
-
-      await exportToPDF({ el: doc, outputFile: outfile, title, onlyPreview });
-      doc.style.display = "none";
+      await exportPreviewNode({ el: doc, outputFile: outfile, title, onlyPreview });
+      doc.classList.add("bep-batch-hidden");
       if (cb) {
         await cb(outfile);
       }
@@ -219,13 +290,19 @@
 
     const files = [];
     if (modal.multiplePdf) {
-      const outputPath = await getOutputPath(title);
-      if (!outputPath) {
-        return false;
+      if (settings.saveNextToNote) {
+        files.push(...docs.map((item) => getSiblingOutputFile(modal.app, item.file, settings.isTimestamp)));
+      } else {
+        const outputPath = await getOutputPath(title);
+        if (!outputPath) {
+          return false;
+        }
+        files.push(...docs.map((item) => `${outputPath}/${item.file.basename}.pdf`));
       }
-      files.push(...docs.map((item) => `${outputPath}/${item.file.basename}.pdf`));
     } else {
-      const outputFile = await getOutputFile(title, settings.isTimestamp);
+      const outputFile = settings.saveNextToNote
+        ? getSiblingOutputFile(modal.app, modal.file, settings.isTimestamp)
+        : await getOutputFile(title, settings.isTimestamp);
       if (!outputFile) {
         return false;
       }

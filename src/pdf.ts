@@ -1,6 +1,7 @@
 import electron, { type WebviewTag } from "electron";
 const fs = require("fs").promises;
-import { type FrontMatterCache } from "obsidian";
+import { Notice, TFolder, type App, type FrontMatterCache, type TFile } from "obsidian";
+import path from "path";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, StandardFonts } from "pdf-lib";
 
 import type { BetterExportPdfPluginSettings } from "./main";
@@ -326,11 +327,11 @@ export async function editPDF(
   const pdfDoc = await PDFDocument.load(data);
   const posistions = await getDestPosition(pdfDoc);
 
-  setAnchors(pdfDoc, posistions);
+  await setAnchors(pdfDoc, posistions);
 
   const outlines = generateOutlines(headings, posistions, maxLevel);
 
-  setOutline(pdfDoc, outlines);
+  await setOutline(pdfDoc, outlines);
   if (displayMetadata) {
     setMetadata(pdfDoc, frontMatter ?? {});
   }
@@ -450,6 +451,26 @@ export function makePrintOptions(
   return printOptions;
 }
 
+export function pdfWriteError(error: any): string {
+  const code = error?.code as string | undefined;
+  if (code === "EBUSY" || code === "EPERM" || code === "EACCES") {
+    return "无法覆盖 PDF：文件可能正在被其他程序打开，请关闭后重试。";
+  }
+  return `保存 PDF 失败：${error?.message ?? error}`;
+}
+
+export async function writePdfFile(outputFile: string, data: Buffer | Uint8Array): Promise<string | null> {
+  try {
+    await fs.writeFile(outputFile, data);
+    return null;
+  } catch (error: any) {
+    console.error(error);
+    const message = pdfWriteError(error);
+    new Notice(message);
+    return message;
+  }
+}
+
 export async function exportToPDF(
   outputFile: string,
   config: ExportConfigType & BetterExportPdfPluginSettings,
@@ -470,7 +491,10 @@ export async function exportToPDF(
       maxLevel: safeParseInt(config?.maxLevel, 6),
     });
 
-    await fs.writeFile(outputFile, data);
+    const writeError = await writePdfFile(outputFile, data);
+    if (writeError) {
+      return;
+    }
 
     if (config.open) {
       // @ts-ignore
@@ -478,6 +502,7 @@ export async function exportToPDF(
     }
   } catch (error) {
     console.error(error);
+    new Notice(`导出 PDF 失败：${(error as Error)?.message ?? error}`);
   }
 }
 
@@ -497,6 +522,20 @@ export async function getOutputFile(filename: string, isTimestamp?: boolean) {
     return;
   }
   return result.filePath;
+}
+
+/**
+ * Output path next to the note or folder, without showing a save dialog.
+ * A note uses its basename. A folder merged into one PDF uses the folder name.
+ * The vault root uses the vault name. An existing file at that path is overwritten.
+ */
+export function getSiblingOutputFile(app: App, file: TFile | TFolder, isTimestamp?: boolean) {
+  // @ts-ignore `basePath` is not part of the public DataAdapter API
+  const basePath = app.vault.adapter.basePath as string;
+  const stamp = isTimestamp ? `-${Date.now()}` : "";
+  const atRoot = file instanceof TFolder && (file.parent == null || file.path === "/");
+  const stem = file instanceof TFolder ? (atRoot ? app.vault.getName() : file.name) : file.basename;
+  return path.join(basePath, file.parent?.path ?? "", `${stem}${stamp}.pdf`);
 }
 
 export async function getOutputPath(filename: string, isTimestamp?: boolean) {

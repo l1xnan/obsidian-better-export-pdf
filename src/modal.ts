@@ -80,7 +80,7 @@ export class ExportConfigModal extends Modal {
       displayFooter: plugin.settings.displayHeader ?? true,
       cssSnippet: "0",
       ...(plugin.settings.prevConfig ?? {}),
-    } as ExportConfigType;
+    };
   }
 
   // ── Lifecycle ───────────────────────────────────────────
@@ -89,7 +89,6 @@ export class ExportConfigModal extends Modal {
     this.contentEl.empty();
     this.containerEl.style.setProperty("--dialog-width", "60vw");
     this.titleEl.setText("Export to PDF");
-
     this.component = mount(ModalUI, {
       target: this.contentEl,
       props: {
@@ -101,7 +100,7 @@ export class ExportConfigModal extends Modal {
 
   onClose() {
     if (this.component) {
-      unmount(this.component);
+      void unmount(this.component);
       this.component = undefined;
     }
     this.contentEl.empty();
@@ -192,7 +191,9 @@ export class ExportConfigModal extends Modal {
     }
     const root = doc0.querySelector(".markdown-preview-view");
     if (root) {
-      root.innerHTML = "";
+      while (root.firstChild) {
+        root.removeChild(root.firstChild);
+      }
     }
     sections.forEach((section) => {
       root?.appendChild(section);
