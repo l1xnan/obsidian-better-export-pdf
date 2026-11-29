@@ -112,6 +112,12 @@ export function getFrontMatter(app: App, file: TFile) {
   return cache?.frontmatter ?? {};
 }
 
+/** Title Chromium copies into header/footer `<span class="title">`. */
+export function pdfDocumentTitle(frontMatter: { title?: unknown } | undefined, basename: string) {
+  const title = frontMatter?.title;
+  return typeof title === "string" && title.trim() ? title : basename;
+}
+
 export type ParamType = {
   app: App;
   file: TFile;
@@ -949,7 +955,6 @@ export async function printFilesInHiddenWindow({
     await appendExportSnippet(popup.document, config?.cssSnippet);
     await sleep(200);
     copyBodyState(popup.document.body);
-    popup.document.title = files[0].basename;
 
     const printEl = popup.document.createElement("div");
     printEl.className = "print";
@@ -959,6 +964,7 @@ export async function printFilesInHiddenWindow({
       await renderOfficialNote({ app, file, config, comp, printEl });
     }
     const frontMatter = getFrontMatter(app, files[0]);
+    popup.document.title = pdfDocumentTitle(frontMatter, files[0].basename);
     fixDocV2(printEl, files[0].basename);
     relay.sync();
     await sleep(200);

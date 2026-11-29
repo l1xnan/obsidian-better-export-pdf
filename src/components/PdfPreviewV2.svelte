@@ -3,7 +3,7 @@
   import type BetterExportPdfPlugin from "../main";
   import type { ExportConfigType, ExportConfigModal, DocType, FileListType, DocV2Type } from "../modal";
   import { Notice, TFile } from "obsidian";
-  import { fixDocV2, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
+  import { fixDocV2, pdfDocumentTitle, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
   import * as electron from "electron";
   import { getHeadingTree, safeParseInt, sleep } from "../utils";
   import pLimit from "p-limit";
@@ -272,10 +272,11 @@
       (doc as HTMLElement).classList.add("bep-batch-hidden");
     });
     for (const [i, outfile] of outfiles.entries()) {
-      const { doc, file } = docs[i] as { doc: HTMLDivElement; file: TFile };
+      const { doc, file, frontMatter } = docs[i] as DocType & { doc: HTMLDivElement };
+      const title = pdfDocumentTitle(frontMatter, file.basename);
       doc.classList.remove("bep-batch-hidden");
       await sleep(200);
-      await exportPreviewNode({ el: doc, outputFile: outfile, title: file.basename, onlyPreview });
+      await exportPreviewNode({ el: doc, outputFile: outfile, title, onlyPreview });
       doc.classList.add("bep-batch-hidden");
       if (cb) {
         await cb(outfile);
