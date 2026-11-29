@@ -111,7 +111,7 @@ flowchart TD
     warn --> wait1
     snippet --> wait1
     wait1 --> bodyAgain["Copy body classes and variables once more"]
-    bodyAgain --> docTitle["Set document.title to the first file name"]
+    bodyAgain --> docTitle["Set document.title from the first note's frontmatter title, else its file name"]
     docTitle --> printRoot["Add div.print to body"]
   end
 
@@ -119,7 +119,7 @@ flowchart TD
     note["Take the next note"] --> view["Create markdown-preview-view in the hidden document"]
     view --> classes["Add rtl, show-properties, and cssclasses when needed"]
     classes --> showTitle{"showTitle is not false"}
-    showTitle -->|Yes| h1["Insert h1.__title__ with the file name"]
+    showTitle -->|Yes| h1["Insert h1.__title__ from that note's frontmatter title, else its file name"]
     showTitle -->|No| mount["Mount the empty shell in div.print"]
     h1 --> mount
     mount --> read["Read the source with cachedRead"]

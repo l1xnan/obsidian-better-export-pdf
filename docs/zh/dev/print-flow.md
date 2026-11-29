@@ -111,7 +111,7 @@ flowchart TD
     warn --> wait1
     snippet --> wait1
     wait1 --> bodyAgain["再复制一次 body 类名和变量"]
-    bodyAgain --> docTitle["document.title 设为第一篇文件名"]
+    bodyAgain --> docTitle["document.title 用第一篇的 frontmatter title，否则用文件名"]
     docTitle --> printRoot["body 中加入 div.print"]
   end
 
@@ -119,7 +119,7 @@ flowchart TD
     note["取下一篇笔记"] --> view["在隐藏文档创建 markdown-preview-view"]
     view --> classes["按需加上 rtl、show-properties、cssclasses"]
     classes --> showTitle{"showTitle 不为 false"}
-    showTitle -->|是| h1["插入 h1.__title__，文字为文件名"]
+    showTitle -->|是| h1["插入 h1.__title__，用该笔记的 frontmatter title，否则用文件名"]
     showTitle -->|否| mount["空壳挂进 div.print"]
     h1 --> mount
     mount --> read["cachedRead 读取原文"]

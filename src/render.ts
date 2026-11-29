@@ -872,7 +872,7 @@ async function renderOfficialNote({
   if (config?.showTitle !== false) {
     const title = doc.createElement("h1");
     title.className = "__title__";
-    title.textContent = extra?.title ?? file.basename;
+    title.textContent = extra?.title ?? pdfDocumentTitle(frontMatter, file.basename);
     if (extra?.id) {
       title.id = extra.id;
     }
