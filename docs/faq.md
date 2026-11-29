@@ -34,7 +34,7 @@ Insert `<div class="break-page"></div>` and tell CSS to break the page there. Yo
 
 ## Export without the dialog
 
-Use the Obsidian CLI. It exports one note with the options saved last time, without the preview or a save dialog. See [Command line](cli.md).
+Turn on **Save next to the note** in plugin settings. The export dialog still opens, but `Export` no longer asks where to save. The path rules are in [Save next to the note](export.md#save-next-to-the-note). To skip the dialog as well, use the CLI. See [Command line](cli.md).
 
 ## One long page
 

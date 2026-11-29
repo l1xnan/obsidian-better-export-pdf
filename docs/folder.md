@@ -10,6 +10,8 @@ Right-click the folder in the file explorer and choose `Export folder to PDF`. T
 
 Right-click the same folder, choose `Export to PDF...`, then `Export each file to PDF`. Each note becomes its own PDF.
 
+With **Save next to the note** on, one PDF per note is written beside that note and named after it. A folder merged into one PDF is written in that folder's parent and named after the folder. See [Save next to the note](export.md#save-next-to-the-note).
+
 ## Link order
 
 To merge notes in an order you write yourself, create a note and turn on `toc`:

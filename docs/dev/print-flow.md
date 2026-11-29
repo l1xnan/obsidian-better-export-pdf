@@ -9,6 +9,8 @@ v3 builds the PDF in a hidden window. That window starts as a blank page. The fi
 
 The scrolling page in the dialog is drawn in the current window. The hidden window opens when a PDF is actually produced.
 
+`Export` chooses the path first. With **Save next to the note** off, a save dialog opens. With it on, the file is written into the vault by the rules in [Save next to the note](../export.md#save-next-to-the-note). Preview PDFs stay in the system temp directory.
+
 ## From the export to the file
 
 Sand is a way into the print. Green is the work inside the hidden window. Blue is the preview. Warm is writing the file back to disk. The dark node is the file handed to the operating system. Red is where a check fails and the export stops.

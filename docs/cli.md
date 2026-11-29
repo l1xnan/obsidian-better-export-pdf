@@ -11,7 +11,7 @@ obsidian better-export-pdf open
 ```
 
 - `file`: the note's path inside the vault. Omit it to export the note that is open.
-- `path`: where to write the PDF. An absolute path is used as written. A relative path is resolved from the vault root. Omit it and the PDF is written next to the note, with the extension changed to `.pdf`.
+- `path`: where to write the PDF. An absolute path is used as written. A relative path is resolved from the vault root. Omit it and the PDF is written next to the note, with the extension changed to `.pdf`. The dialog settings **Save next to the note** and **Add timestamp** do not apply to this command.
 - `open`: open the PDF when the export finishes.
 
 The command exports one note per run. To merge a folder, or to export each note in a folder separately, use the file-explorer menu. See [Folder export](folder.md).
