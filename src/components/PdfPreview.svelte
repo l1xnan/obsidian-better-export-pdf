@@ -3,7 +3,7 @@
   import type BetterExportPdfPlugin from "../main";
   import type { ExportConfigType, ExportConfigModal, DocType } from "../modal";
   import { TFile } from "obsidian";
-  import { getAllStyles, getPatchStyle, makeWebviewJs, renderMarkdown, type ParamType } from "../render";
+  import { getAllStyles, getPatchStyle, makeWebviewJs, noteLinkResolver, renderMarkdown, type ParamType } from "../render";
   import * as electron from "electron";
   import { px2mm, safeParseInt } from "../utils";
   import { fixDoc } from "../render";
@@ -83,7 +83,7 @@
       _docs = modal.mergeDoc(_docs);
     }
     return _docs.map(({ doc, ...rest }) => {
-      return { ...rest, doc: fixDoc(doc, doc.title) };
+      return { ...rest, doc: fixDoc(doc, doc.title, noteLinkResolver(modal.app)) };
     });
   }
 

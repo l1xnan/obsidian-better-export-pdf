@@ -179,10 +179,11 @@ export class ExportConfigModal extends Modal {
   mergeDoc(docs: DocType[]) {
     const { doc: doc0, frontMatter, file } = docs[0];
     const sections = [];
-    for (const { doc } of docs) {
+    for (const { doc, file: sectionFile } of docs) {
       const element = doc.querySelector(".markdown-preview-view");
       if (element) {
         const section = doc0.createElement("section");
+        section.dataset.path = sectionFile.path;
         Array.from(element.children).forEach((child) => {
           section.appendChild(doc0.importNode(child, true));
         });

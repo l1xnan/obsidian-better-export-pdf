@@ -3,7 +3,7 @@
   import type BetterExportPdfPlugin from "../main";
   import type { ExportConfigType, ExportConfigModal, DocType, FileListType, DocV2Type } from "../modal";
   import { Notice, TFile } from "obsidian";
-  import { fixDocV2, pdfDocumentTitle, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
+  import { fixDocV2, noteLinkResolver, pdfDocumentTitle, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
   import * as electron from "electron";
   import { getHeadingTree, safeParseInt, sleep } from "../utils";
   import pLimit from "p-limit";
@@ -80,7 +80,7 @@
       _docs = modal.mergeDocV2(_docs);
     }
     return _docs.map(({ doc, ...rest }) => {
-      return { ...rest, doc: fixDocV2(doc, doc.title) as HTMLDivElement };
+      return { ...rest, doc: fixDocV2(doc, doc.title, noteLinkResolver(modal.app)) as HTMLDivElement };
     });
   }
 

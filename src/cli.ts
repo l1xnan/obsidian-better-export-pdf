@@ -4,7 +4,7 @@ import path from "path";
 import type BetterExportPdfPlugin from "./main";
 import type { ExportConfigType } from "./modal";
 import { editPDF, makePrintOptions, writePdfFile } from "./pdf";
-import { fixDocV2, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "./render";
+import { fixDocV2, noteLinkResolver, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "./render";
 import { getHeadingTree, safeParseInt } from "./utils";
 const fs = require("fs").promises;
 
@@ -91,7 +91,7 @@ export async function exportNoteFromCli(plugin: BetterExportPdfPlugin, params: C
         : await (async () => {
             const rendered = await renderMarkdownV2({ app: plugin.app, file, config });
             cleanup = rendered.cleanup ?? (() => {});
-            fixDocV2(rendered.doc, rendered.file.basename);
+            fixDocV2(rendered.doc, rendered.file.basename, noteLinkResolver(plugin.app));
             await printToPdf(rendered.doc, {
               ...makePrintOptions(config, rendered.frontMatter),
               filepath: outputFile,

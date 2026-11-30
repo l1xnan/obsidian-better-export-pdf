@@ -1,7 +1,16 @@
 import { App, Component, type FrontMatterCache, MarkdownRenderer, MarkdownView, Notice, TFile } from "obsidian";
 import { readFile } from "fs/promises";
 import type { ExportConfigType } from "./modal";
-import { applyLightVars, copyAttributes, fixAnchors, getHeadingTree, modifyDest, sleep, type TreeNode } from "./utils";
+import {
+  applyLightVars,
+  copyAttributes,
+  fixAnchors,
+  getHeadingTree,
+  modifyDest,
+  sleep,
+  type LinkpathResolver,
+  type TreeNode,
+} from "./utils";
 import * as electron from "electron";
 
 export function getAllStyles() {
@@ -107,6 +116,10 @@ export function generateDocId(n: number) {
 }
 
 
+export function noteLinkResolver(app: App): LinkpathResolver {
+  return (linkpath, sourcePath) => app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null;
+}
+
 export function getFrontMatter(app: App, file: TFile) {
   const cache = app.metadataCache.getFileCache(file);
   return cache?.frontmatter ?? {};
@@ -171,6 +184,7 @@ export async function renderMarkdown({ app, file, config, extra }: ParamType) {
   const viewEl = printEl.createDiv({
     cls: "markdown-preview-view markdown-rendered" + cssclasses.join(" "),
   });
+  viewEl.dataset.path = file.path;
 
   // @ts-ignore
   viewEl.toggleClass("rtl", app.vault.getConfig("rightToLeft"));
@@ -338,6 +352,7 @@ export function createViewEl({
   const frontMatter = getFrontMatter(app, file);
 
   const viewEl = printEl.createDiv({ cls: "markdown-preview-view markdown-rendered" });
+  viewEl.dataset.path = file.path;
 
   const cssclasses = getCssclasses(frontMatter);
   viewEl.addClasses(cssclasses);
@@ -454,16 +469,16 @@ async function renderHtml({
   });
 }
 
-export function fixDoc(doc: Document, title: string) {
+export function fixDoc(doc: Document, title: string, resolve?: LinkpathResolver) {
   const dest = modifyDest(doc);
-  fixAnchors(doc, dest, title);
+  fixAnchors(doc, dest, title, resolve);
   encodeEmbeds(doc);
   return doc;
 }
 
-export function fixDocV2(doc: Document | HTMLDivElement, title: string) {
+export function fixDocV2(doc: Document | HTMLDivElement, title: string, resolve?: LinkpathResolver) {
   const dest = modifyDest(doc);
-  fixAnchors(doc, dest, title);
+  fixAnchors(doc, dest, title, resolve);
   fixSvgFragmentUrls(doc);
   return doc;
 }
@@ -862,6 +877,7 @@ async function renderOfficialNote({
   const doc = printEl.ownerDocument;
   const viewEl = doc.createElement("div");
   viewEl.className = "markdown-preview-view markdown-rendered";
+  viewEl.dataset.path = file.path;
   viewEl.classList.toggle("rtl", !!app.vault.getConfig("rightToLeft"));
   viewEl.classList.toggle("show-properties", app.vault.getConfig("propertiesInDocument") !== "hidden");
   for (const name of getCssclasses(frontMatter)) {
@@ -965,7 +981,7 @@ export async function printFilesInHiddenWindow({
     }
     const frontMatter = getFrontMatter(app, files[0]);
     popup.document.title = pdfDocumentTitle(frontMatter, files[0].basename);
-    fixDocV2(printEl, files[0].basename);
+    fixDocV2(printEl, files[0].basename, noteLinkResolver(app));
     relay.sync();
     await sleep(200);
 

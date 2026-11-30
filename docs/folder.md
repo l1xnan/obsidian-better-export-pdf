@@ -32,4 +32,4 @@ Export that note with `Better Export PDF`. The PDF starts with the contents page
 
 Do not use `Export folder to PDF` on the folder and expect it to read this note. That menu sorts by file name and ignores `toc`.
 
-After the notes are in one PDF, a link in one note that points at another, such as `[[Note2#Heading]]`, is not yet an internal PDF jump. `[[#Heading]]` inside the same note does jump.
+After the notes are in one PDF, `[[Note2]]` and `[[Note2#Heading]]` jump to that note or heading. When two notes use the same heading text, each link stays in the note it names. A link to a note that was not included does not jump. `[[#Heading]]` jumps to the heading in the note that contains the link.
