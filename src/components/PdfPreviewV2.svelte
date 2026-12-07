@@ -12,6 +12,7 @@
   import { loadPdfJs } from "obsidian";
   import * as os from "os";
   import * as path from "path";
+  import { safeFileSlug } from "../external-file";
   import { editPDF, getOutputFile, getOutputPath, getSiblingOutputFile, makePrintOptions, writePdfFile } from "../pdf";
   import Switch from "./Switch.svelte";
   import { Mutex } from "../utils/mutex";
@@ -364,8 +365,8 @@
     if (!pdfCaches[key]) {
       // 生成一个唯一的文件名
 
-      const tempFiles = docs.map(({ file }) =>
-        path.join(tempDir, `obsidian-temp-${file.path.replace(/[/\\]/g, "_")}-${Date.now()}.pdf`),
+      const tempFiles = docs.map(({ file }, index) =>
+        path.join(tempDir, `obsidian-temp-${safeFileSlug(file.path)}-${index}-${Date.now()}.pdf`),
       );
       console.debug("tempFiles", tempFiles);
 

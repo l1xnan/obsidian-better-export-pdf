@@ -4,6 +4,7 @@ import { Notice, TFolder, type App, type FrontMatterCache, type TFile } from "ob
 import path from "path";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, StandardFonts } from "pdf-lib";
 
+import { externalRealPath, siblingPdfPath } from "./external-file";
 import type { BetterExportPdfPluginSettings } from "./main";
 import type { DocType, PageSizeType, ExportConfigType } from "./modal";
 import { TreeNode, getHeadingTree, safeParseFloat, safeParseInt, renderTemplate } from "./utils";
@@ -527,7 +528,8 @@ export async function getOutputFile(filename: string, isTimestamp?: boolean) {
 /**
  * Output path next to the note or folder, without showing a save dialog.
  * A note uses its basename. A folder merged into one PDF uses the folder name.
- * The vault root uses the vault name. An existing file at that path is overwritten.
+ * The vault root uses the vault name. A note opened from outside the vault is
+ * written beside that file. An existing file at that path is overwritten.
  */
 export function getSiblingOutputFile(app: App, file: TFile | TFolder, isTimestamp?: boolean) {
   // @ts-ignore `basePath` is not part of the public DataAdapter API
@@ -535,6 +537,12 @@ export function getSiblingOutputFile(app: App, file: TFile | TFolder, isTimestam
   const stamp = isTimestamp ? `-${Date.now()}` : "";
   const atRoot = file instanceof TFolder && (file.parent == null || file.path === "/");
   const stem = file instanceof TFolder ? (atRoot ? app.vault.getName() : file.name) : file.basename;
+  if (!(file instanceof TFolder)) {
+    const real = externalRealPath(file);
+    if (real) {
+      return siblingPdfPath(real, stem, stamp);
+    }
+  }
   return path.join(basePath, file.parent?.path ?? "", `${stem}${stamp}.pdf`);
 }
 

@@ -1,5 +1,6 @@
 import { App, Component, type FrontMatterCache, MarkdownRenderer, MarkdownView, Notice, TFile } from "obsidian";
 import { readFile } from "fs/promises";
+import { externalRealPath, safeFileSlug } from "./external-file";
 import type { ExportConfigType } from "./modal";
 import {
   applyLightVars,
@@ -120,6 +121,20 @@ export function noteLinkResolver(app: App): LinkpathResolver {
   return (linkpath, sourcePath) => app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null;
 }
 
+let printRootSeq = 0;
+
+async function readNote(app: App, file: TFile): Promise<string> {
+  try {
+    return await app.vault.cachedRead(file);
+  } catch (error) {
+    const real = externalRealPath(file);
+    if (!real) {
+      throw error;
+    }
+    return await readFile(real, "utf8");
+  }
+}
+
 export function getFrontMatter(app: App, file: TFile) {
   const cache = app.metadataCache.getFileCache(file);
   return cache?.frontmatter ?? {};
@@ -158,7 +173,7 @@ export async function renderMarkdown({ app, file, config, extra }: ParamType) {
   const leaf = ws.getLeaf(true);
   await leaf.openFile(file);
   const view = leaf.view as MarkdownView;
-  const data = await app.vault.cachedRead(file);
+  const data = await readNote(app, file);
   if (!data) {
     new Notice("data is empty!");
   }
@@ -305,7 +320,7 @@ export async function renderMarkdown({ app, file, config, extra }: ParamType) {
 export async function renderMarkdownV2({ app, file, config, extra }: ParamType) {
   const startTime = new Date().getTime();
 
-  const data = await app.vault.cachedRead(file);
+  const data = await readNote(app, file);
   if (!data) {
     new Notice(`${file} content is empty!`);
   }
@@ -316,7 +331,7 @@ export async function renderMarkdownV2({ app, file, config, extra }: ParamType) 
   const printEl = document.body.createDiv({
     cls: "print theme-light",
     attr: {
-      id: file.path,
+      id: `bep-${printRootSeq++}-${safeFileSlug(file.path)}`,
     },
   });
   applyLightVars(printEl);
@@ -896,7 +911,7 @@ async function renderOfficialNote({
   }
   printEl.appendChild(viewEl);
 
-  const data = await app.vault.cachedRead(file);
+  const data = await readNote(app, file);
   const holder = {
     children: undefined as HTMLCollection | undefined,
     appendChild(fragment: DocumentFragment) {

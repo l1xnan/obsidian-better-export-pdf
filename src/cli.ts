@@ -1,6 +1,7 @@
 import * as electron from "electron";
 import { MarkdownView, Notice, TFile, requireApiVersion, type CliData } from "obsidian";
 import path from "path";
+import { externalRealPath, siblingPdfPath } from "./external-file";
 import type BetterExportPdfPlugin from "./main";
 import type { ExportConfigType } from "./modal";
 import { editPDF, makePrintOptions, writePdfFile } from "./pdf";
@@ -52,6 +53,10 @@ function resolveFile(plugin: BetterExportPdfPlugin, fileParam?: string): TFile |
 function resolveOutput(plugin: BetterExportPdfPlugin, file: TFile, pathParam?: string): string {
   const base = vaultBase(plugin);
   if (!pathParam) {
+    const real = externalRealPath(file);
+    if (real) {
+      return siblingPdfPath(real, file.basename, "");
+    }
     const directory = path.posix.dirname(file.path);
     const name = `${file.basename}.pdf`;
     return path.join(base, directory === "." ? "" : directory, name);
