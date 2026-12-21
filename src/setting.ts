@@ -171,6 +171,24 @@ export default class ConfigSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
       });
+    new Setting(containerEl)
+      .setName(this.i18n.settings.showInternalLinkPages)
+      .setDesc(this.i18n.settings.showInternalLinkPagesDesc)
+      .addToggle((cb) => {
+        cb.setValue(this.plugin.settings.showInternalLinkPages).onChange(async (value) => {
+          this.plugin.settings.showInternalLinkPages = value;
+          await this.plugin.saveSettings();
+        });
+      });
+    new Setting(containerEl)
+      .setName(this.i18n.settings.openExternalLinksInNewWindow)
+      .setDesc(this.i18n.settings.openExternalLinksInNewWindowDesc)
+      .addToggle((cb) => {
+        cb.setValue(this.plugin.settings.openExternalLinksInNewWindow).onChange(async (value) => {
+          this.plugin.settings.openExternalLinksInNewWindow = value;
+          await this.plugin.saveSettings();
+        });
+      });
     const enabledCssSetting = new Setting(containerEl)
       .setName(this.i18n.settings.enabledCss)
       .setDesc("Select the css snippet that are not enabled")

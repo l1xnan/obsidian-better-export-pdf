@@ -23,6 +23,12 @@ export default {
     footerTemplate: "Footer Template",
     isTimestamp: "Add timestamp",
     saveNextToNote: "Save next to the note",
+    showInternalLinkPages: "Show page numbers next to internal links",
+    showInternalLinkPagesDesc:
+      "After an internal link, print the page it jumps to. Useful for a printed copy. This can change pagination.",
+    openExternalLinksInNewWindow: "Open external links in a new window",
+    openExternalLinksInNewWindowDesc:
+      "Ask the PDF reader to open http, https, and mailto links in a new window. Chrome and Edge may ignore this.",
     enabledCss: "Enable select css snippets",
     concurrency: "Limit concurrency",
     debugMode: "Debug Mode",

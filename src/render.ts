@@ -1,5 +1,7 @@
 import { App, Component, type FrontMatterCache, MarkdownRenderer, MarkdownView, Notice, TFile } from "obsidian";
 import { readFile } from "fs/promises";
+import { applyInternalLinkPages, sameDestPages } from "./print-links";
+import { readInternalLinkPages } from "./pdf";
 import { externalRealPath, safeFileSlug } from "./external-file";
 import type { ExportConfigType } from "./modal";
 import {
@@ -959,16 +961,43 @@ async function renderOfficialNote({
   return frontMatter;
 }
 
+async function printWithLinkPages({
+  enabled,
+  root,
+  filepath,
+  printOnce,
+}: {
+  enabled?: boolean;
+  root: ParentNode;
+  filepath: string;
+  printOnce: (filepath: string) => Promise<unknown>;
+}) {
+  await printOnce(filepath);
+  if (!enabled) {
+    return;
+  }
+  let snapshot = await readInternalLinkPages(await readFile(filepath));
+  applyInternalLinkPages(root, snapshot.pages);
+  await printOnce(filepath);
+  const next = await readInternalLinkPages(await readFile(filepath));
+  if (!sameDestPages(snapshot, next)) {
+    applyInternalLinkPages(root, next.pages);
+    await printOnce(filepath);
+  }
+}
+
 export async function printFilesInHiddenWindow({
   app,
   files,
   config,
   options,
+  showInternalLinkPages,
 }: {
   app: App;
   files: TFile[];
   config?: ExportConfigType;
   options: electron.PrintToPDFOptions & { filepath: string };
+  showInternalLinkPages?: boolean;
 }): Promise<{ headings: TreeNode; frontMatter: FrontMatterCache }> {
   if (!files.length) {
     throw new Error("没有可导出的笔记");
@@ -1000,9 +1029,15 @@ export async function printFilesInHiddenWindow({
     relay.sync();
     await sleep(200);
 
-    await new Promise((resolve) => {
-      ipc.once("print-to-pdf", () => resolve(null));
-      ipc.send("print-to-pdf", options);
+    await printWithLinkPages({
+      enabled: showInternalLinkPages,
+      root: printEl,
+      filepath: options.filepath,
+      printOnce: (filepath) =>
+        new Promise((resolve) => {
+          ipc.once("print-to-pdf", () => resolve(null));
+          ipc.send("print-to-pdf", { ...options, filepath });
+        }),
     });
     return { headings: getHeadingTree(printEl), frontMatter };
   } finally {
@@ -1022,21 +1057,33 @@ export async function printToPdf(
   options: electron.PrintToPDFOptions & {
     filepath: string;
   },
+  extras?: { showInternalLinkPages?: boolean },
 ) {
   if (printEl instanceof HTMLElement) {
     fixSvgFragmentUrls(printEl);
   }
   const ipc = printEl.win.electron.ipcRenderer as electron.IpcRenderer;
+  const printOnce = (filepath: string) =>
+    new Promise((resolve) => {
+      // 1.ipc先设置监听（确保不会错过主进程的回信）
+      ipc.once("print-to-pdf", (event, result) => {
+        resolve(result); // 收到回复时，结束等待
+      });
 
-  return new Promise((resolve) => {
-    // 1.ipc先设置监听（确保不会错过主进程的回信）
-    ipc.once("print-to-pdf", (event, result) => {
-      resolve(result); // 收到回复时，结束等待
+      // 2. 发送请求
+      ipc.send("print-to-pdf", { ...options, filepath });
     });
 
-    // 2. 发送请求
-    ipc.send("print-to-pdf", options);
-  });
+  if (printEl instanceof HTMLElement || printEl?.querySelectorAll) {
+    await printWithLinkPages({
+      enabled: extras?.showInternalLinkPages,
+      root: printEl,
+      filepath: options.filepath,
+      printOnce,
+    });
+    return;
+  }
+  return printOnce(options.filepath);
 }
 
 export function getCssclasses(frontMatter: FrontMatterCache) {

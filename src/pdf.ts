@@ -7,6 +7,13 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, Standard
 import { externalRealPath, siblingPdfPath } from "./external-file";
 import type { BetterExportPdfPluginSettings } from "./main";
 import type { DocType, PageSizeType, ExportConfigType } from "./modal";
+import {
+  applyInternalLinkPages,
+  destPages,
+  markExternalLinksNewWindow,
+  sameDestPages,
+  type DestPages,
+} from "./print-links";
 import { TreeNode, getHeadingTree, safeParseFloat, safeParseInt, renderTemplate } from "./utils";
 
 interface TPosition {
@@ -318,12 +325,40 @@ export type EditPDFParamType = {
   maxLevel: number;
   displayMetadata?: boolean;
   frontMatter?: PdfFrontMatterCache;
+  openExternalLinksInNewWindow?: boolean;
 };
+
+export async function readInternalLinkPages(data: Uint8Array): Promise<{ pages: DestPages; pageCount: number }> {
+  const pdfDoc = await PDFDocument.load(data);
+  return {
+    pages: destPages(await getDestPosition(pdfDoc)),
+    pageCount: pdfDoc.getPageCount(),
+  };
+}
+
+async function reprintWebviewWithLinkPages(
+  w: WebviewTag,
+  printOptions: electron.PrintToPDFOptions,
+  firstPass: Uint8Array,
+) {
+  let data = firstPass;
+  let snapshot = await readInternalLinkPages(data);
+  await w.executeJavaScript(
+    `(${applyInternalLinkPages.toString()})(document, ${JSON.stringify(snapshot.pages)})`,
+  );
+  data = await w.printToPDF(printOptions);
+  const next = await readInternalLinkPages(data);
+  if (!sameDestPages(snapshot, next)) {
+    await w.executeJavaScript(`(${applyInternalLinkPages.toString()})(document, ${JSON.stringify(next.pages)})`);
+    data = await w.printToPDF(printOptions);
+  }
+  return data;
+}
 
 // add outlines
 export async function editPDF(
   data: Uint8Array,
-  { headings, maxLevel, frontMatter, displayMetadata }: EditPDFParamType,
+  { headings, maxLevel, frontMatter, displayMetadata, openExternalLinksInNewWindow }: EditPDFParamType,
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.load(data);
   const posistions = await getDestPosition(pdfDoc);
@@ -335,6 +370,9 @@ export async function editPDF(
   await setOutline(pdfDoc, outlines);
   if (displayMetadata) {
     setMetadata(pdfDoc, frontMatter ?? {});
+  }
+  if (openExternalLinksInNewWindow) {
+    markExternalLinksNewWindow(pdfDoc);
   }
   data = await pdfDoc.save();
   return data;
@@ -485,11 +523,16 @@ export async function exportToPDF(
   try {
     let data = await w.printToPDF(printOptions);
 
+    if (config.showInternalLinkPages) {
+      data = await reprintWebviewWithLinkPages(w, printOptions, data);
+    }
+
     data = await editPDF(data, {
       headings: getHeadingTree(doc),
       frontMatter,
       displayMetadata: config?.displayMetadata,
       maxLevel: safeParseInt(config?.maxLevel, 6),
+      openExternalLinksInNewWindow: config.openExternalLinksInNewWindow,
     });
 
     const writeError = await writePdfFile(outputFile, data);

@@ -27,6 +27,11 @@ export default {
     footerTemplate: "页脚模板",
     isTimestamp: "文件名添加时间戳",
     saveNextToNote: "保存到笔记所在文件夹",
+    showInternalLinkPages: "内链旁显示页码",
+    showInternalLinkPagesDesc: "在内部链接后印出跳转目标的页码，方便打印阅读。这可能改变分页。",
+    openExternalLinksInNewWindow: "外链在新窗口打开",
+    openExternalLinksInNewWindowDesc:
+      "让 PDF 阅读器在新窗口打开 http、https 和 mailto 链接。Chrome 和 Edge 可能忽略这项标记。",
     enabledCss: "启用CSS片段选择",
     concurrency: "限制并发数",
     debugMode: "调试模式",

@@ -170,6 +170,7 @@
       frontMatter,
       displayMetadata: settings?.displayMetadata,
       maxLevel: safeParseInt(settings?.maxLevel, 6),
+      openExternalLinksInNewWindow: settings?.openExternalLinksInNewWindow,
     });
     const writeError = await writePdfFile(outputFile, data);
     if (writeError) {
@@ -196,7 +197,7 @@
     try {
       await mutex.run(async () => {
         document.title = title;
-        await printToPdf(el, { ...printOptions, filepath: outputFile });
+        await printToPdf(el, { ...printOptions, filepath: outputFile }, { showInternalLinkPages: settings.showInternalLinkPages });
       });
     } catch (error: any) {
       noticeExportError(error);
@@ -223,6 +224,7 @@
           files,
           config,
           options: { ...printOptions, filepath: outputFile },
+          showInternalLinkPages: settings.showInternalLinkPages,
         });
       });
     } catch (error: any) {

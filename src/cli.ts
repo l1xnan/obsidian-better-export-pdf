@@ -92,15 +92,20 @@ export async function exportNoteFromCli(plugin: BetterExportPdfPlugin, params: C
               ...makePrintOptions(config, plugin.app.metadataCache.getFileCache(file)?.frontmatter),
               filepath: outputFile,
             },
+            showInternalLinkPages: plugin.settings.showInternalLinkPages,
           })
         : await (async () => {
             const rendered = await renderMarkdownV2({ app: plugin.app, file, config });
             cleanup = rendered.cleanup ?? (() => {});
             fixDocV2(rendered.doc, rendered.file.basename, noteLinkResolver(plugin.app));
-            await printToPdf(rendered.doc, {
-              ...makePrintOptions(config, rendered.frontMatter),
-              filepath: outputFile,
-            });
+            await printToPdf(
+              rendered.doc,
+              {
+                ...makePrintOptions(config, rendered.frontMatter),
+                filepath: outputFile,
+              },
+              { showInternalLinkPages: plugin.settings.showInternalLinkPages },
+            );
             return { headings: getHeadingTree(rendered.doc), frontMatter: rendered.frontMatter };
           })();
 
@@ -110,6 +115,7 @@ export async function exportNoteFromCli(plugin: BetterExportPdfPlugin, params: C
       frontMatter: printed.frontMatter,
       displayMetadata: config.displayMetadata,
       maxLevel: safeParseInt(config.maxLevel, 6),
+      openExternalLinksInNewWindow: plugin.settings.openExternalLinksInNewWindow,
     });
     const writeError = await writePdfFile(outputFile, data);
     if (writeError) {
