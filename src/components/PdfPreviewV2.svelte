@@ -3,7 +3,7 @@
   import type BetterExportPdfPlugin from "../main";
   import type { ExportConfigType, ExportConfigModal, DocType, FileListType, DocV2Type } from "../modal";
   import { Notice, TFile } from "obsidian";
-  import { fixDocV2, noteLinkResolver, pdfDocumentTitle, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
+  import { fixDocV2, getFrontMatter, noteLinkResolver, pdfDocumentTitle, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "../render";
   import * as electron from "electron";
   import { getHeadingTree, safeParseInt, sleep } from "../utils";
   import pLimit from "p-limit";
@@ -47,8 +47,11 @@
   let pdfCaches = $state<Record<string, string[]>>({});
   let preConfig = $state.snapshot(config);
 
-  const printOptions = $derived(makePrintOptions({ ...settings, ...config }));
   const pageSizeCalc = new PageSizeCalculator(config);
+
+  function printOptionsFor(frontMatter?: DocType["frontMatter"]) {
+    return makePrintOptions({ ...settings, ...config }, frontMatter);
+  }
 
   export function calcPageSize() {
     if (!previewEl) return;
@@ -185,13 +188,16 @@
     el,
     outputFile,
     title,
+    frontMatter,
     onlyPreview = false,
   }: {
     el: HTMLDivElement;
     outputFile: string;
     title: string;
+    frontMatter?: DocType["frontMatter"];
     onlyPreview?: boolean;
   }) {
+    const printOptions = printOptionsFor(frontMatter);
     console.debug("printOptions:", printOptions);
     try {
       await mutex.run(async () => {
@@ -202,18 +208,22 @@
       noticeExportError(error);
       return;
     }
-    await finishPdf(outputFile, getHeadingTree(el as unknown as Document), docs[0].frontMatter, onlyPreview);
+    await finishPdf(outputFile, getHeadingTree(el as unknown as Document), frontMatter, onlyPreview);
   }
 
   async function exportHiddenWindow({
     files,
     outputFile,
+    frontMatter,
     onlyPreview = false,
   }: {
     files: TFile[];
     outputFile: string;
+    frontMatter?: DocType["frontMatter"];
     onlyPreview?: boolean;
   }) {
+    const resolvedFrontMatter = frontMatter ?? (files[0] ? getFrontMatter(modal.app, files[0]) : undefined);
+    const printOptions = printOptionsFor(resolvedFrontMatter);
     console.debug("printOptions:", printOptions);
     let printed: { headings: ReturnType<typeof getHeadingTree>; frontMatter: DocType["frontMatter"] } | undefined;
     try {
@@ -253,7 +263,12 @@
           if (!file) {
             continue;
           }
-          await exportHiddenWindow({ files: [file], outputFile: outfile, onlyPreview });
+          await exportHiddenWindow({
+            files: [file],
+            outputFile: outfile,
+            frontMatter: docs[i]?.frontMatter,
+            onlyPreview,
+          });
           if (cb) {
             await cb(outfile);
           }
@@ -261,7 +276,12 @@
         return;
       }
       const files = renderedFiles.length ? renderedFiles : docs.map((item) => item.file);
-      await exportHiddenWindow({ files, outputFile: outfiles[0], onlyPreview });
+      await exportHiddenWindow({
+        files,
+        outputFile: outfiles[0],
+        frontMatter: docs[0]?.frontMatter,
+        onlyPreview,
+      });
       if (cb && outfiles[0]) {
         await cb(outfiles[0]);
       }
@@ -277,7 +297,7 @@
       const title = pdfDocumentTitle(frontMatter, file.basename);
       doc.classList.remove("bep-batch-hidden");
       await sleep(200);
-      await exportPreviewNode({ el: doc, outputFile: outfile, title, onlyPreview });
+      await exportPreviewNode({ el: doc, outputFile: outfile, title, frontMatter, onlyPreview });
       doc.classList.add("bep-batch-hidden");
       if (cb) {
         await cb(outfile);
