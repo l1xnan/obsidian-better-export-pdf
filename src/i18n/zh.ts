@@ -27,6 +27,9 @@ export default {
     footerTemplate: "页脚模板",
     isTimestamp: "文件名添加时间戳",
     saveNextToNote: "保存到笔记所在文件夹",
+    embedLocalFileAttachments: "将本地文件链接嵌入为 PDF 附件",
+    embedLocalFileAttachmentsDesc:
+      "把 file:/// 链接指向的文件附进 PDF，并让正文链接打开该附件。默认关闭。单个文件上限 20 MB，全部附件合计上限 50 MB。Chrome 和 Edge 可能只能在附件面板里看到文件。",
     enabledCss: "启用CSS片段选择",
     concurrency: "限制并发数",
     debugMode: "调试模式",

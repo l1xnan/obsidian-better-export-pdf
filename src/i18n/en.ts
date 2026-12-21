@@ -23,6 +23,9 @@ export default {
     footerTemplate: "Footer Template",
     isTimestamp: "Add timestamp",
     saveNextToNote: "Save next to the note",
+    embedLocalFileAttachments: "Embed local file links as PDF attachments",
+    embedLocalFileAttachmentsDesc:
+      "Attach files linked with file:/// and point the PDF link at the attachment. Off by default. Each file is limited to 20 MB, and all attachments together to 50 MB. Chrome and Edge may only show the attachment panel.",
     enabledCss: "Enable select css snippets",
     concurrency: "Limit concurrency",
     debugMode: "Debug Mode",

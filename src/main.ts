@@ -27,6 +27,7 @@ export interface BetterExportPdfPluginSettings {
 
   isTimestamp: boolean;
   saveNextToNote: boolean;
+  embedLocalFileAttachments: boolean;
   debug: boolean;
   enabledCss: boolean;
   concurrency: string;
@@ -49,6 +50,7 @@ const DEFAULT_SETTINGS: BetterExportPdfPluginSettings = {
   debug: false,
   isTimestamp: false,
   saveNextToNote: false,
+  embedLocalFileAttachments: false,
   enabledCss: false,
   concurrency: "5",
   version: "2",

@@ -14,6 +14,7 @@
   import * as path from "path";
   import { safeFileSlug } from "../external-file";
   import { editPDF, getOutputFile, getOutputPath, getSiblingOutputFile, makePrintOptions, writePdfFile } from "../pdf";
+  import { embedLocalFileAttachments } from "../pdf-attachments";
   import Switch from "./Switch.svelte";
   import { Mutex } from "../utils/mutex";
   import { initRenderStates, completeRenderState, type RenderState } from "../utils/renderStates";
@@ -171,6 +172,13 @@
       displayMetadata: settings?.displayMetadata,
       maxLevel: safeParseInt(settings?.maxLevel, 6),
     });
+    if (settings?.embedLocalFileAttachments) {
+      const embedded = await embedLocalFileAttachments(data);
+      data = embedded.data;
+      if (embedded.skipped) {
+        new Notice(`有 ${embedded.skipped} 个本地链接未能嵌入 PDF 附件`);
+      }
+    }
     const writeError = await writePdfFile(outputFile, data);
     if (writeError) {
       return;

@@ -4,6 +4,7 @@ import path from "path";
 import { externalRealPath, siblingPdfPath } from "./external-file";
 import type BetterExportPdfPlugin from "./main";
 import type { ExportConfigType } from "./modal";
+import { embedLocalFileAttachments } from "./pdf-attachments";
 import { editPDF, makePrintOptions, writePdfFile } from "./pdf";
 import { fixDocV2, noteLinkResolver, printFilesInHiddenWindow, printToPdf, renderMarkdownV2 } from "./render";
 import { getHeadingTree, safeParseInt } from "./utils";
@@ -111,6 +112,13 @@ export async function exportNoteFromCli(plugin: BetterExportPdfPlugin, params: C
       displayMetadata: config.displayMetadata,
       maxLevel: safeParseInt(config.maxLevel, 6),
     });
+    if (plugin.settings.embedLocalFileAttachments) {
+      const embedded = await embedLocalFileAttachments(data);
+      data = embedded.data;
+      if (embedded.skipped) {
+        new Notice(`有 ${embedded.skipped} 个本地链接未能嵌入 PDF 附件`);
+      }
+    }
     const writeError = await writePdfFile(outputFile, data);
     if (writeError) {
       return `Error: ${writeError}`;

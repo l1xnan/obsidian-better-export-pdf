@@ -5,6 +5,7 @@ import path from "path";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, StandardFonts } from "pdf-lib";
 
 import { externalRealPath, siblingPdfPath } from "./external-file";
+import { embedLocalFileAttachments } from "./pdf-attachments";
 import type { BetterExportPdfPluginSettings } from "./main";
 import type { DocType, PageSizeType, ExportConfigType } from "./modal";
 import { TreeNode, getHeadingTree, safeParseFloat, safeParseInt, renderTemplate } from "./utils";
@@ -491,6 +492,13 @@ export async function exportToPDF(
       displayMetadata: config?.displayMetadata,
       maxLevel: safeParseInt(config?.maxLevel, 6),
     });
+    if (config.embedLocalFileAttachments) {
+      const embedded = await embedLocalFileAttachments(data);
+      data = embedded.data;
+      if (embedded.skipped) {
+        new Notice(`有 ${embedded.skipped} 个本地链接未能嵌入 PDF 附件`);
+      }
+    }
 
     const writeError = await writePdfFile(outputFile, data);
     if (writeError) {

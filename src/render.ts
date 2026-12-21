@@ -1,6 +1,7 @@
 import { App, Component, type FrontMatterCache, MarkdownRenderer, MarkdownView, Notice, TFile } from "obsidian";
 import { readFile } from "fs/promises";
 import { externalRealPath, safeFileSlug } from "./external-file";
+import { normalizeFileLinks } from "./file-links";
 import type { ExportConfigType } from "./modal";
 import {
   applyLightVars,
@@ -488,6 +489,7 @@ export function fixDoc(doc: Document, title: string, resolve?: LinkpathResolver)
   const dest = modifyDest(doc);
   fixAnchors(doc, dest, title, resolve);
   encodeEmbeds(doc);
+  normalizeFileLinks(doc);
   return doc;
 }
 
@@ -495,6 +497,7 @@ export function fixDocV2(doc: Document | HTMLDivElement, title: string, resolve?
   const dest = modifyDest(doc);
   fixAnchors(doc, dest, title, resolve);
   fixSvgFragmentUrls(doc);
+  normalizeFileLinks(doc);
   return doc;
 }
 
